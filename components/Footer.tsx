@@ -20,6 +20,7 @@ export default function Footer() {
           <Link className="block py-1 hover:text-gold-dark" href="/custom-order">Custom &amp; engraving orders</Link>
           <Link className="block py-1 hover:text-gold-dark" href="/track">Track your order</Link>
           <Link className="block py-1 hover:text-gold-dark" href="/account">Your account</Link>
+          <Link className="block py-1 text-xs opacity-70 hover:text-gold-dark" href="/admin">Admin</Link>
         </div>
         <div className="text-sm">
           <p className="mb-2 font-semibold uppercase tracking-wide text-walnut-muted">Talk to us</p>
