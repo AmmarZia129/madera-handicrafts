@@ -6,7 +6,7 @@ const config: Config = {
       colors: {
         ivory: '#FAF6EF', cream: '#F9E3C6', sand: '#F1E7D8',
         walnut: { DEFAULT: '#3C1B0B', soft: '#5A3A24', muted: '#7A5C44' },
-        gold: { DEFAULT: '#B68A59', dark: '#96703F', light: '#D8B98A' },
+        gold: { DEFAULT: '#A87434', dark: '#8A5E28', light: '#C99A5B' },
       },
       fontFamily: {
         display: ['"Playfair Display"', 'Georgia', '"Times New Roman"', 'serif'],
