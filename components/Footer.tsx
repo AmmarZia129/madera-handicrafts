@@ -1,7 +1,9 @@
+'use client';
 import Image from 'next/image';
 import Link from 'next/link';
 import { MessageCircle } from 'lucide-react';
 import { whatsappLink } from '@/lib/supabase';
+import MarketSelector from './MarketSelector';
 
 export default function Footer() {
   return (
@@ -24,10 +26,11 @@ export default function Footer() {
           <a href={whatsappLink('Assalam-o-Alaikum Madera Handicrafts, I have a question about a product.')} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-2 font-semibold text-white">
             <MessageCircle size={16} /> WhatsApp inquiry
           </a>
-          <p className="mt-3 text-walnut-muted">Payments: Easypaisa · SadaPay · Bank transfer · Cash on Delivery. Delivery across Pakistan.</p>
+          <p className="mt-3 text-walnut-muted">Payments: Easypaisa · SadaPay · Bank transfer · COD in Pakistan; international markets with local currency pricing and shipping estimates.</p>
         </div>
       </div>
-      <p className="border-t border-gold/20 py-4 text-center text-xs text-walnut-muted">© {new Date().getFullYear()} Madera Handicrafts — Where Wood Becomes Art</p>
+      <div className="flex justify-center border-t border-gold/20 py-4"><MarketSelector /></div>
+      <p className="py-2 text-center text-xs text-walnut-muted">© {new Date().getFullYear()} Madera Handicrafts — Where Wood Becomes Art</p>
     </footer>
   );
 }

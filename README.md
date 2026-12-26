@@ -134,3 +134,32 @@ With Supabase configured:
   built-in); real catalogue management starts once Supabase is connected.
 - Not deployed: this folder is the complete app, ready for your host of choice
   (set the env vars above wherever you deploy).
+
+## Section 29 — International Markets
+
+- **Detection:** `/api/geo` reads trusted hosting headers (`x-vercel-ip-country`,
+  `cf-ipcountry`) only — no GPS, no raw IP stored. Manual selection (cookie +
+  localStorage) always wins; default market Pakistan. No IP redirects.
+- **Selector:** desktop nav, mobile menu, footer and checkout; searchable
+  flags/countries, separate currency (PKR/USD/GBP/EUR/AED/CAD/AUD/SAR),
+  English/Urdu (RTL) toggle. Cart is preserved across switches.
+- **Pricing:** base PKR; integer minor units everywhere, integer micro-PKR
+  exchange rates (no float money); fixed market prices override conversion;
+  market adjustment/packaging/discount; per-currency rounding. Orders store an
+  immutable `order_currency_snapshots` row (display vs payment currency
+  disclosed at checkout when they differ).
+- **Payments:** admin-configured eligibility (countries/currencies/min/max/
+  instructions/expiry). Easypaisa/SadaPay/bank/COD active for PK; Payoneer and
+  nsave seeded **inactive** until business eligibility is confirmed; Binance
+  inactive, no crypto. Manual payments never auto-mark Paid.
+- **Shipping:** zones + flat/weight standard/express rates, free thresholds,
+  customs notes; unsupported/oversized destinations blocked with a WhatsApp
+  quote request — prices are never invented.
+- **Admin:** `/admin/markets` (markets, rates, shipping, payments — activate
+  without redeploy) and `/admin/analytics` (country/market/currency/source/
+  campaign/product, revenue converted at the reporting rate with original
+  currencies preserved).
+- **Database:** run `supabase/migrations/0002_markets.sql` after 0001. Seed
+  exchange/shipping values are **SAMPLE** (`is_sample=true`) — confirm live
+  rates in Admin → Markets and untick sample before treating them as live.
+  Until 0002 runs, the app falls back to the labelled seed config.

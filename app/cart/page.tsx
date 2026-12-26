@@ -4,18 +4,26 @@ import Link from 'next/link';
 import { MessageCircle, Minus, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { localSettings, useCart } from '@/lib/local-store';
-import { computeTotals, formatPKR } from '@/lib/pricing';
+import { computeTotals } from '@/lib/pricing';
+import { useMarket } from '@/components/MarketProvider';
+import MarketSelector from '@/components/MarketSelector';
+import { flagEmoji, countryDef, shippingOptions, pkrMajorToMinor } from '@/lib/markets';
 import { whatsappLink } from '@/lib/supabase';
 import type { StoreSettings } from '@/lib/types';
 import { DEFAULT_SETTINGS } from '@/lib/types';
 
 export default function CartPage() {
   const cart = useCart();
+  const { formatPkr, pref, config, canShipTo } = useMarket();
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
   const [coupon, setCoupon] = useState('');
   useEffect(() => { setSettings(localSettings.get()); }, []);
-  const totals = computeTotals(cart.items.map((i) => ({ unitPrice: i.price, qty: i.qty })),
+  const baseTotals = computeTotals(cart.items.map((i) => ({ unitPrice: i.price, qty: i.qty })),
     { couponCode: coupon, shippingFlat: settings.shippingFlat, freeShippingThreshold: settings.freeShippingThreshold });
+  const shipOpts = shippingOptions(config, pref.country, config.defaultPackedWeightGrams * cart.count, pkrMajorToMinor(baseTotals.subtotal - baseTotals.discount));
+  const shipMinorPkr = shipOpts[0]?.minorPkr;
+  const totals = shipMinorPkr === undefined ? baseTotals
+    : { ...baseTotals, shipping: shipMinorPkr / 100, total: baseTotals.subtotal - baseTotals.discount + shipMinorPkr / 100 };
 
   if (cart.items.length === 0) return (
     <div className="mx-auto max-w-3xl px-4 py-16 text-center">
@@ -27,7 +35,8 @@ export default function CartPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
-      <h1 className="text-4xl">Your cart</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-4xl">Your cart</h1><MarketSelector /></div>
+      <p className="mt-2 text-sm text-walnut-muted">Shipping to {flagEmoji(pref.country)} {countryDef(pref.country)?.name} · prices in {pref.currency}{canShipTo(pref.country) ? '' : ' · shipping quote required for this country'}</p>
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr,360px]">
         <div className="space-y-4">
           {cart.items.map((i) => (
@@ -37,7 +46,7 @@ export default function CartPage() {
               </div>
               <div className="flex-1">
                 <Link href={`/product/${i.slug}`} className="font-display text-lg hover:text-gold-dark">{i.name}</Link>
-                <p className="text-sm text-walnut-muted">{formatPKR(i.price)} each{i.availability === 'one_of_a_kind' ? ' · One of a kind (qty 1)' : i.availability === 'made_to_order' ? ' · Made to order' : ''}</p>
+                <p className="text-sm text-walnut-muted">{formatPkr(i.price)} each{i.availability === 'one_of_a_kind' ? ' · One of a kind (qty 1)' : i.availability === 'made_to_order' ? ' · Made to order' : ''}</p>
                 <div className="mt-2 flex items-center gap-3">
                   <div className="flex items-center rounded-full border border-gold/50">
                     <button aria-label="Decrease" className="p-2" onClick={() => cart.setQty(i.productId, i.qty - 1)}><Minus size={14} /></button>
@@ -47,7 +56,7 @@ export default function CartPage() {
                   <button onClick={() => cart.remove(i.productId)} className="inline-flex items-center gap-1 text-sm text-walnut-muted hover:text-red-700"><Trash2 size={14} /> Remove</button>
                 </div>
               </div>
-              <p className="font-semibold">{formatPKR(i.price * i.qty)}</p>
+              <p className="font-semibold">{formatPkr(i.price * i.qty)}</p>
             </div>
           ))}
         </div>
@@ -59,15 +68,15 @@ export default function CartPage() {
             {coupon && <p className="mt-1 text-xs">{totals.couponApplied ? <span className="text-green-700">Coupon applied ✓</span> : <span className="text-walnut-muted">Coupon not applied (invalid or below minimum spend).</span>}</p>}
           </div>
           <dl className="mt-4 space-y-2 text-sm">
-            <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatPKR(totals.subtotal)}</dd></div>
-            {totals.discount > 0 && <div className="flex justify-between text-green-700"><dt>Discount</dt><dd>−{formatPKR(totals.discount)}</dd></div>}
-            <div className="flex justify-between"><dt>Shipping estimate</dt><dd>{totals.shipping === 0 ? 'Free' : formatPKR(totals.shipping)}</dd></div>
-            <p className="text-xs text-walnut-muted">Free shipping on orders of {formatPKR(settings.freeShippingThreshold)}+. Final total is confirmed on the server at checkout.</p>
-            <div className="flex justify-between border-t border-gold/30 pt-3 text-base font-bold"><dt>Total</dt><dd>{formatPKR(totals.total)}</dd></div>
+            <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatPkr(totals.subtotal)}</dd></div>
+            {totals.discount > 0 && <div className="flex justify-between text-green-700"><dt>Discount</dt><dd>−{formatPkr(totals.discount)}</dd></div>}
+            <div className="flex justify-between"><dt>Shipping estimate</dt><dd>{totals.shipping === 0 ? 'Free' : formatPkr(totals.shipping)}</dd></div>
+            <p className="text-xs text-walnut-muted">Shipping estimate for {countryDef(pref.country)?.name}; final shipping, currency and total are confirmed at checkout before you place the order.</p>
+            <div className="flex justify-between border-t border-gold/30 pt-3 text-base font-bold"><dt>Total</dt><dd>{formatPkr(totals.total)}</dd></div>
           </dl>
           <Link href={`/checkout${coupon ? `?coupon=${encodeURIComponent(coupon)}` : ''}`} className="btn-primary mt-5 w-full">Checkout (guest or account)</Link>
           <a target="_blank" rel="noreferrer" className="btn-outline mt-3 w-full"
-            href={whatsappLink(`Assalam-o-Alaikum Madera Handicrafts, I want to order:\n${cart.items.map((i) => `• ${i.name} × ${i.qty}`).join('\n')}\nTotal approx ${formatPKR(totals.total)}`)}>
+            href={whatsappLink(`Assalam-o-Alaikum Madera Handicrafts, I want to order:\n${cart.items.map((i) => `• ${i.name} × ${i.qty}`).join('\n')}\nTotal approx ${formatPkr(totals.total)}`)}>
             <MessageCircle size={16} /> Order via WhatsApp instead
           </a>
         </aside>

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { ShoppingBag } from 'lucide-react';
 import { useState } from 'react';
 import { useCart } from '@/lib/local-store';
-import { formatPKR } from '@/lib/pricing';
+import { useMarket } from './MarketProvider';
 import type { Product } from '@/lib/types';
 
 export const AVAILABILITY_LABEL: Record<Product['availability'], string> = {
@@ -13,6 +13,7 @@ export const AVAILABILITY_LABEL: Record<Product['availability'], string> = {
 
 export default function ProductCard({ product }: { product: Product }) {
   const cart = useCart();
+  const { formatPkr } = useMarket();
   const [added, setAdded] = useState(false);
   const soldOut = product.availability !== 'made_to_order' && product.stock <= 0;
   return (
@@ -27,8 +28,8 @@ export default function ProductCard({ product }: { product: Product }) {
         <Link href={`/product/${product.slug}`} className="mt-1 block font-display text-lg leading-snug hover:text-gold-dark">{product.name}</Link>
         <p className="mt-1 text-sm text-walnut-muted">{product.woodType} · {product.productionTime}</p>
         <div className="mt-3 flex items-center justify-between">
-          <p className="font-semibold">{formatPKR(product.price)}
-            {product.compareAtPrice ? <span className="ml-2 text-sm font-normal text-walnut-muted line-through">{formatPKR(product.compareAtPrice)}</span> : null}
+          <p className="font-semibold">{formatPkr(product.price)}
+            {product.compareAtPrice ? <span className="ml-2 text-sm font-normal text-walnut-muted line-through">{formatPkr(product.compareAtPrice)}</span> : null}
           </p>
           <button disabled={soldOut} onClick={() => { cart.add(product); setAdded(true); setTimeout(() => setAdded(false), 1600); }}
             className="inline-flex items-center gap-1.5 rounded-full bg-walnut px-3.5 py-2 text-xs font-semibold text-ivory hover:bg-walnut-soft disabled:opacity-40">

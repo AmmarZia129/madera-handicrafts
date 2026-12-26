@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Menu, PackageSearch, ShoppingBag, User, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { captureUtm, useCart } from '@/lib/local-store';
+import MarketSelector from './MarketSelector';
 
 const NAV = [
   { href: '/', label: 'Home' }, { href: '/shop', label: 'Shop' },
@@ -32,6 +33,7 @@ export default function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          <span className="hidden lg:block"><MarketSelector /></span>
           <Link href="/account" aria-label="Account" className="rounded-full p-2 hover:bg-sand"><User size={20} /></Link>
           <Link href="/track" aria-label="Track order" className="hidden rounded-full p-2 hover:bg-sand sm:block"><PackageSearch size={20} /></Link>
           <Link href="/cart" aria-label="Cart" className="relative rounded-full p-2 hover:bg-sand">
@@ -44,6 +46,7 @@ export default function Header() {
       {open && (
         <nav className="border-t border-gold/20 px-4 py-3 md:hidden">
           {NAV.map((n) => <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="block py-2 text-sm font-medium">{n.label}</Link>)}
+          <div className="py-2"><MarketSelector /></div>
         </nav>
       )}
     </header>

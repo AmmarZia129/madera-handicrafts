@@ -10,11 +10,12 @@ export interface Product {
   dimensions: string; woodType: string; finish: string;
   productionTime: string; care: string; featured: boolean;
   published: boolean; isSample?: boolean;
+  packedWeightGrams?: number; packedDimensions?: string; oversized?: boolean;
 }
 
 export interface CartItem { productId: string; slug: string; name: string; price: number; image: string; qty: number; availability: Availability }
 
-export type PaymentMethod = 'easypaisa' | 'sadapay' | 'bank_transfer' | 'cod';
+export type PaymentMethod = 'easypaisa' | 'sadapay' | 'bank_transfer' | 'cod' | 'payoneer' | 'nsave';
 export type PaymentStatus = 'Pending' | 'Under review' | 'Paid' | 'Refunded';
 export type OrderStatus = 'Placed' | 'Confirmed' | 'In production' | 'Packed' | 'Shipped' | 'Delivered' | 'Cancelled';
 
@@ -31,6 +32,8 @@ export interface Order {
   status: OrderStatus;
   utm?: Record<string, string>;
   demo?: boolean;
+  country?: string; currency?: string;
+  snapshot?: import('./markets').OrderSnapshot | null;
 }
 
 export interface StoreSettings {
@@ -46,5 +49,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
     sadapay: 'Send payment to our SadaPay account (details set in Admin → Settings), then submit your transaction reference below.',
     bank_transfer: 'Transfer to our bank account (details set in Admin → Settings), then submit your transaction reference below.',
     cod: 'Pay in cash when your order is delivered. Please keep the exact amount ready.',
+    payoneer: 'Payoneer details shared after confirmation (subject to eligibility).',
+    nsave: 'USD bank transfer details shared after confirmation (subject to eligibility).',
   },
 };

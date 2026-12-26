@@ -8,6 +8,7 @@ export const metadata: Metadata = { title: 'Admin', robots: { index: false, foll
 const NAV = [
   { href: '/admin', label: 'Dashboard' }, { href: '/admin/products', label: 'Products' },
   { href: '/admin/orders', label: 'Order book' }, { href: '/admin/campaigns', label: 'Campaigns (TikTok/UTM)' },
+  { href: '/admin/markets', label: 'Markets' }, { href: '/admin/analytics', label: 'Analytics' },
   { href: '/admin/settings', label: 'Settings' },
 ];
 

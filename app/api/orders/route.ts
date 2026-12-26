@@ -4,6 +4,11 @@ import { initialPaymentStatus, makeOrderNumber } from '@/lib/order-status';
 import { computeTotals, type CouponDef } from '@/lib/pricing';
 import { getServiceSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import { DEFAULT_SETTINGS, type Order, type PaymentMethod } from '@/lib/types';
+import { loadMarketConfig } from '@/lib/market-config-server';
+import {
+  buildSnapshot, countryDef, eligiblePaymentMethods, marketForCountry, pkrMajorToMinor,
+  shippingOptions, validIntlPhone, validPostal, type CurrencyCode, type LanguageCode,
+} from '@/lib/markets';
 
 // POST /api/orders — creates an order. Prices are ALWAYS recomputed here from
 // product data (database or labelled sample catalogue). Any price/total sent
@@ -20,10 +25,10 @@ export async function POST(req: Request) {
   const city = String(body.city || '').trim();
   const paymentMethod = String(body.paymentMethod || 'cod') as PaymentMethod;
   if (!items.length) return NextResponse.json({ error: 'Your cart is empty.' }, { status: 400 });
-  if (!customerName || phone.replace(/\D/g, '').length < 10 || !address || !city) {
+  if (!customerName || !validIntlPhone(phone) || !address || !city) {
     return NextResponse.json({ error: 'Please fill in your name, a valid phone number, address and city.' }, { status: 400 });
   }
-  if (!['easypaisa', 'sadapay', 'bank_transfer', 'cod'].includes(paymentMethod)) {
+  if (!['easypaisa', 'sadapay', 'bank_transfer', 'cod', 'payoneer', 'nsave'].includes(paymentMethod)) {
     return NextResponse.json({ error: 'Please choose a payment method.' }, { status: 400 });
   }
 
@@ -65,6 +70,44 @@ export async function POST(req: Request) {
     couponCode: body.couponCode ? String(body.couponCode) : null,
     coupons, shippingFlat, freeShippingThreshold,
   });
+  // ---- International markets: server validates destination, shipping and
+  // payment eligibility from admin config; browser totals are never trusted.
+  const { config } = await loadMarketConfig();
+  const shippingCountry = String(body.shippingCountry || 'PK').toUpperCase();
+  const marketCountry = String(body.marketCountry || shippingCountry).toUpperCase();
+  const displayCurrency = (String(body.displayCurrency || 'PKR').toUpperCase()) as CurrencyCode;
+  const language = (body.language === 'ur' ? 'ur' : 'en') as LanguageCode;
+  if (!countryDef(shippingCountry)) return NextResponse.json({ error: 'Please choose a valid shipping country.' }, { status: 400 });
+  if (!validPostal(shippingCountry, String(body.postalCode || ''))) {
+    return NextResponse.json({ error: `Please enter a valid postal code for ${countryDef(shippingCountry)?.name}.` }, { status: 400 });
+  }
+  const market = marketForCountry(config, shippingCountry);
+  const weightGrams = lines.reduce((sum, l) => {
+    const prod = products.find((x) => x.id === l.productId);
+    return sum + (prod?.packedWeightGrams || config.defaultPackedWeightGrams) * l.qty;
+  }, 0);
+  if (!market || weightGrams > config.oversizedWeightGrams) {
+    return NextResponse.json({ error: 'We cannot calculate shipping for this destination/order yet — please request a quote on WhatsApp. No price has been invented.' }, { status: 400 });
+  }
+  const shipOpts = shippingOptions(config, shippingCountry, weightGrams, pkrMajorToMinor(totals.subtotal - totals.discount));
+  const shipping = shipOpts.find((o) => o.service === body.shippingService) || shipOpts[0];
+  if (!shipping) return NextResponse.json({ error: 'We do not ship to this country yet — please request a quote on WhatsApp.' }, { status: 400 });
+  if (shippingCountry !== marketCountry && body.confirmedMismatch !== true) {
+    return NextResponse.json({ error: 'Shipping country differs from your selected market. Please confirm the recalculated total.', code: 'CONFIRM_MISMATCH' }, { status: 409 });
+  }
+  const eligible = eligiblePaymentMethods(config, shippingCountry, pkrMajorToMinor(totals.total));
+  const paymentConfig = eligible.find((m) => m.id === paymentMethod);
+  if (!paymentConfig) {
+    return NextResponse.json({ error: 'That payment method is not available for this country/order. Please choose another method.' }, { status: 400 });
+  }
+  const snapshot = buildSnapshot({
+    config, market, shippingCountry, displayCurrency, paymentCurrency: paymentConfig.paymentCurrency,
+    items: lines.map((l) => ({ slug: products.find((x) => x.id === l.productId)?.slug || l.productId, pricePkrMajor: l.unitPrice, qty: l.qty })),
+    couponDiscountMinorPkr: pkrMajorToMinor(totals.discount), shipping, language,
+  });
+  // PKR order totals now reflect snapshot (intl packaging + zone shipping).
+  totals.shipping = snapshot.shippingMinorPkr / 100;
+  totals.total = snapshot.totalMinorPkr / 100;
   const transactionReference = body.transactionReference ? String(body.transactionReference).trim().slice(0, 80) : null;
   const utm = (body.utm && typeof body.utm === 'object')
     ? Object.fromEntries(Object.entries(body.utm as Record<string, unknown>).slice(0, 8).map(([k, v]) => [k.slice(0, 40), String(v).slice(0, 160)]))
@@ -78,6 +121,7 @@ export async function POST(req: Request) {
     couponCode: totals.couponApplied ? String(body.couponCode).toUpperCase() : null,
     paymentMethod, paymentStatus: initialPaymentStatus(paymentMethod, transactionReference),
     transactionReference, status: 'Placed', utm, demo: !service,
+    country: shippingCountry, currency: snapshot.paymentCurrency, snapshot,
   };
 
   if (service) {
@@ -87,12 +131,21 @@ export async function POST(req: Request) {
       shipping: order.shipping, total: order.total, coupon_code: order.couponCode,
       payment_method: paymentMethod, payment_status: order.paymentStatus, status: order.status, utm,
       user_id: body.userId ? String(body.userId) : null,
+      country: shippingCountry, currency: snapshot.paymentCurrency,
+      postal_code: String(body.postalCode || '') || null, state: String(body.state || '') || null,
     }).select('id').single();
     if (error || !inserted) return NextResponse.json({ error: 'Could not place the order. Please try again or order via WhatsApp.' }, { status: 500 });
     order.id = inserted.id;
     await service.from('order_items').insert(lines.map((l) => ({
       order_id: inserted.id, product_id: l.productId, product_name: l.name, unit_price: l.unitPrice, qty: l.qty, line_total: l.lineTotal,
     })));
+    // Immutable order-time currency snapshot (migration 0002; best-effort).
+    await service.from('order_currency_snapshots').insert({
+      order_id: inserted.id, market_id: snapshot.marketId, shipping_country: snapshot.shippingCountry,
+      display_currency: snapshot.displayCurrency, payment_currency: snapshot.paymentCurrency,
+      exchange_rate_micro_pkr_per_unit: snapshot.exchangeRateMicroPkrPerUnit,
+      rate_is_sample: snapshot.rateIsSample, snapshot,
+    });
     await service.from('payments').insert({
       order_id: inserted.id, method: paymentMethod, status: order.paymentStatus,
       amount: order.total, transaction_reference: transactionReference,

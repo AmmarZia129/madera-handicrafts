@@ -5,12 +5,13 @@ import { Check, Clock, HeartHandshake, MessageCircle, Minus, Plus, Ruler, Shoppi
 import { useState } from 'react';
 import { AVAILABILITY_LABEL } from './ProductCard';
 import { useCart } from '@/lib/local-store';
-import { formatPKR } from '@/lib/pricing';
+import { useMarket } from './MarketProvider';
 import { whatsappLink } from '@/lib/supabase';
 import type { Product } from '@/lib/types';
 
 export default function ProductDetail({ product }: { product: Product }) {
   const cart = useCart();
+  const { formatPkr } = useMarket();
   const [img, setImg] = useState(0);
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -39,8 +40,8 @@ export default function ProductDetail({ product }: { product: Product }) {
       <div>
         <p className="text-xs font-bold uppercase tracking-widest text-gold-dark">{product.categoryName} · {AVAILABILITY_LABEL[product.availability]}</p>
         <h1 className="mt-2 text-4xl leading-tight">{product.name}</h1>
-        <p className="mt-3 text-2xl font-semibold">{formatPKR(product.price)}
-          {product.compareAtPrice ? <span className="ml-2 text-base font-normal text-walnut-muted line-through">{formatPKR(product.compareAtPrice)}</span> : null}
+        <p className="mt-3 text-2xl font-semibold">{formatPkr(product.price)}
+          {product.compareAtPrice ? <span className="ml-2 text-base font-normal text-walnut-muted line-through">{formatPkr(product.compareAtPrice)}</span> : null}
         </p>
         <p className="mt-4 leading-relaxed text-walnut-muted">{product.description}</p>
 
@@ -73,7 +74,7 @@ export default function ProductDetail({ product }: { product: Product }) {
             <ShoppingBag size={16} /> {soldOut ? 'Sold out' : added ? 'Added to cart ✓' : 'Add to cart'}
           </button>
           <a className="btn-outline" target="_blank" rel="noreferrer"
-            href={whatsappLink(`Assalam-o-Alaikum Madera Handicrafts, I am interested in "${product.name}" (${formatPKR(product.price)}). Is it available?`)}>
+            href={whatsappLink(`Assalam-o-Alaikum Madera Handicrafts, I am interested in "${product.name}" (${formatPkr(product.price)}). Is it available?`)}>
             <MessageCircle size={16} /> Ask on WhatsApp
           </a>
         </div>

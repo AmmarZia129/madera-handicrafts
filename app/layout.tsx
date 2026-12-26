@@ -3,6 +3,7 @@ import './globals.css';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import DemoBanner from '@/components/DemoBanner';
+import { MarketProvider } from '@/components/MarketProvider';
 import { isSupabaseConfigured, SITE_URL } from '@/lib/supabase';
 
 export const metadata: Metadata = {
@@ -24,10 +25,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <MarketProvider>
         {!isSupabaseConfigured && <DemoBanner />}
         <Header />
         <main className="min-h-[60vh]">{children}</main>
         <Footer />
+        </MarketProvider>
       </body>
     </html>
   );

@@ -82,7 +82,7 @@ export async function loadAdminOrders(): Promise<Order[]> {
   const sb = getBrowserSupabase();
   if (!sb) return demoOrders.list();
   const { data, error } = await sb.from('orders')
-    .select('*, order_items(product_id,product_name,unit_price,qty,line_total), payments(transaction_reference)')
+    .select('*, order_items(product_id,product_name,unit_price,qty,line_total), payments(transaction_reference), order_currency_snapshots(snapshot)')
     .order('created_at', { ascending: false });
   if (error || !data) return [];
   return data.map((o: Record<string, unknown>) => ({
@@ -97,6 +97,8 @@ export async function loadAdminOrders(): Promise<Order[]> {
     paymentMethod: o.payment_method as Order['paymentMethod'], paymentStatus: o.payment_status as Order['paymentStatus'],
     transactionReference: ((o.payments as { transaction_reference: string }[]) || [])[0]?.transaction_reference || null,
     status: o.status as Order['status'], utm: (o.utm as Record<string, string>) || {},
+    country: o.country ? String(o.country) : undefined, currency: o.currency ? String(o.currency) : undefined,
+    snapshot: ((o.order_currency_snapshots as { snapshot: Order['snapshot'] }[]) || [])[0]?.snapshot || null,
   }));
 }
 

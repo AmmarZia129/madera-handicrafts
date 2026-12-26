@@ -28,6 +28,9 @@ function mapProduct(row: Record<string, unknown>): Product {
     finish: String(row.finish || ''), productionTime: String(row.production_time || ''),
     care: String(row.care || ''), featured: Boolean(row.featured),
     published: Boolean(row.published), isSample: false,
+    packedWeightGrams: row.packed_weight_grams ? Number(row.packed_weight_grams) : undefined,
+    packedDimensions: row.packed_dimensions ? String(row.packed_dimensions) : undefined,
+    oversized: Boolean(row.oversized),
   };
 }
 

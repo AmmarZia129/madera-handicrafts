@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { CheckCircle2, MessageCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatPKR } from '@/lib/pricing';
+import { flagEmoji, formatMinor } from '@/lib/markets';
 import { whatsappLink } from '@/lib/supabase';
 import type { Order } from '@/lib/types';
 
-const METHOD_LABEL: Record<string, string> = { easypaisa: 'Easypaisa', sadapay: 'SadaPay', bank_transfer: 'Bank transfer', cod: 'Cash on Delivery' };
+const METHOD_LABEL: Record<string, string> = { easypaisa: 'Easypaisa', sadapay: 'SadaPay', bank_transfer: 'Bank transfer', cod: 'Cash on Delivery', payoneer: 'Payoneer', nsave: 'nsave' };
 
 export default function SuccessPage() {
   const [order, setOrder] = useState<Order | null>(null);
@@ -35,6 +36,11 @@ export default function SuccessPage() {
           <div className="flex justify-between font-bold"><dt>Total</dt><dd>{formatPKR(order.total)}</dd></div>
           <div className="flex justify-between"><dt>Payment</dt><dd>{METHOD_LABEL[order.paymentMethod]} · {order.paymentStatus}</dd></div>
           <div className="flex justify-between"><dt>Status</dt><dd>{order.status}</dd></div>
+          {order.snapshot && <>
+            <div className="flex justify-between"><dt>Ship to</dt><dd>{flagEmoji(order.snapshot.shippingCountry)} {order.snapshot.shippingCountry} · {order.snapshot.shippingService}</dd></div>
+            <div className="flex justify-between"><dt>Payable</dt><dd>{formatMinor(order.snapshot.totalMinorPayment, order.snapshot.paymentCurrency)}</dd></div>
+            {order.snapshot.customsNote && <p className="pt-1 text-xs text-walnut-muted">{order.snapshot.customsNote}</p>}
+          </>}
         </dl>
       </div>
       <p className="mx-auto mt-5 max-w-md text-sm text-walnut-muted">
