@@ -16,9 +16,9 @@ export default function AdminOrders() {
 
   async function patch(order: Order, p: Partial<Order>) {
     try {
-      await updateAdminOrder(order, p);
+      const emailMsg = await updateAdminOrder(order, p);
       setOrders((list) => list.map((o) => o.orderNumber === order.orderNumber ? { ...o, ...p } : o));
-      setMessage(`${order.orderNumber} updated.`);
+      setMessage(`${order.orderNumber} updated. ${emailMsg}`);
     } catch (err) { setMessage(err instanceof Error ? err.message : 'Update failed.'); }
   }
 
@@ -51,6 +51,7 @@ export default function AdminOrders() {
                   <p className="mt-2 text-sm">
                     Payment: <strong>{METHOD_LABEL[o.paymentMethod]}</strong> · <strong>{o.paymentStatus}</strong>
                     {o.transactionReference && <> · Reference: <code className="rounded bg-sand px-1.5 py-0.5">{o.transactionReference}</code></>}
+                    {!adminIsDemo && <button className="ml-2 font-semibold text-gold-dark underline" onClick={async()=>{const r=await fetch(`/api/payment-screenshot?orderId=${o.id}`);const d=await r.json();if(d.url)window.open(d.url,'_blank');else setMessage(d.error||'No screenshot.');}}>View payment screenshot</button>}
                     {o.couponCode && <> · Coupon {o.couponCode} (−{formatPKR(o.discount)})</>}
                     {o.utm?.utm_source && <> · Source: {o.utm.utm_source}{o.utm.utm_campaign ? ` / ${o.utm.utm_campaign}` : ''}</>}
                   </p>

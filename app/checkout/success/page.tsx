@@ -6,6 +6,7 @@ import { formatPKR } from '@/lib/pricing';
 import { flagEmoji, formatMinor } from '@/lib/markets';
 import { whatsappLink } from '@/lib/supabase';
 import type { Order } from '@/lib/types';
+import { ScreenshotUpload } from '@/components/Phase2Widgets';
 
 const METHOD_LABEL: Record<string, string> = { easypaisa: 'Easypaisa', sadapay: 'SadaPay', bank_transfer: 'Bank transfer', cod: 'Cash on Delivery', payoneer: 'Payoneer', nsave: 'nsave' };
 
@@ -50,6 +51,7 @@ export default function SuccessPage() {
             ? 'We received your transaction reference and will verify it manually, then confirm your order.'
             : 'Please complete your payment using the instructions at checkout, then share the transaction reference on WhatsApp so we can verify it.'}
       </p>
+      {order.paymentMethod !== 'cod' && !order.demo && <ScreenshotUpload orderNumber={order.orderNumber} phone={order.phone} />}
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <a target="_blank" rel="noreferrer" className="btn-gold" href={whatsappLink(`Assalam-o-Alaikum Madera Handicrafts, I just placed order ${order.orderNumber} (${formatPKR(order.total)}).`)}>
           <MessageCircle size={16} /> Confirm on WhatsApp

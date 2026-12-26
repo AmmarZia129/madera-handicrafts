@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, type CartItem, type Order, type Product, type StoreSe
 
 // Local (browser) persistence: cart always; demo orders/settings/product
 // overrides only in demo mode, where they are clearly labelled as local-only.
-const KEYS = { cart: 'madera_cart', orders: 'madera_demo_orders', settings: 'madera_settings', products: 'madera_demo_products', utm: 'madera_utm' };
+const KEYS = { cart: 'madera_cart', orders: 'madera_demo_orders', settings: 'madera_settings', products: 'madera_demo_products', utm: 'madera_utm', wishlist: 'madera_wishlist' };
 
 function read<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
@@ -70,3 +70,17 @@ export function captureUtm() {
   } catch { /* ignore */ }
 }
 export function storedUtm(): Record<string, string> { return read<Record<string, string>>(KEYS.utm, {}); }
+
+import { toggleWishlist } from './phase2';
+export function useWishlist() {
+  const [ids, setIds] = useState<string[]>([]);
+  useEffect(() => { const load=()=>setIds(read<string[]>(KEYS.wishlist,[])); load(); window.addEventListener('madera-store',load); return ()=>window.removeEventListener('madera-store',load); },[]);
+  return { ids, has:(id:string)=>ids.includes(id),
+    toggle(id:string){ const next=toggleWishlist(ids,id); setIds(next); write(KEYS.wishlist,next);
+      // sync to account when signed in (RLS own rows); guest wishlist stays local
+      import('./supabase').then(async ({getBrowserSupabase})=>{ const sb=getBrowserSupabase(); if(!sb)return;
+        const {data}=await sb.auth.getUser(); if(!data.user)return;
+        if(next.includes(id)) await sb.from('wishlist_items').upsert({user_id:data.user.id,product_id:id},{onConflict:'user_id,product_id'});
+        else await sb.from('wishlist_items').delete().eq('user_id',data.user.id).eq('product_id',id);
+      }).catch(()=>{}); } };
+}

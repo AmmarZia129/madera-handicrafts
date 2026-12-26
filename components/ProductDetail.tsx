@@ -8,6 +8,7 @@ import { useCart } from '@/lib/local-store';
 import { useMarket } from './MarketProvider';
 import { whatsappLink } from '@/lib/supabase';
 import type { Product } from '@/lib/types';
+import { NotifyMe, WishlistButton } from './Phase2Widgets';
 
 export default function ProductDetail({ product }: { product: Product }) {
   const cart = useCart();
@@ -77,7 +78,9 @@ export default function ProductDetail({ product }: { product: Product }) {
             href={whatsappLink(`Assalam-o-Alaikum Madera Handicrafts, I am interested in "${product.name}" (${formatPkr(product.price)}). Is it available?`)}>
             <MessageCircle size={16} /> Ask on WhatsApp
           </a>
+          <WishlistButton product={product} />
         </div>
+        {soldOut && <NotifyMe product={product} />}
         {added && <Link href="/cart" className="mt-3 inline-block text-sm font-semibold text-gold-dark">Go to cart →</Link>}
         <p className="mt-4 text-sm text-walnut-muted">Want engraving or a custom size? <Link href="/custom-order" className="font-semibold text-gold-dark">Request a custom order</Link>.</p>
       </div>

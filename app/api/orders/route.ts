@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createServerClient } from '@supabase/ssr';
 import { rateLimit } from '@/lib/rate-limit';
+import { notifyNewOrder } from '@/lib/email';
 import { bounded, isEmail } from '@/lib/validation';
 import { getProducts } from '@/lib/data';
 import { initialPaymentStatus, makeOrderNumber } from '@/lib/order-status';
@@ -175,5 +176,6 @@ export async function POST(req: Request) {
     order.id = insertedId;
   }
 
-  return NextResponse.json({ order });
+  const email = service ? await notifyNewOrder(order) : { admin: { status: 'skipped', detail: 'Demo mode: no email sent.' }, customer: { status: 'skipped', detail: 'Demo mode: no email sent.' } };
+  return NextResponse.json({ order, email });
 }

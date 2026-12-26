@@ -2,12 +2,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Hammer, Leaf, MessageCircle, ShieldCheck, Star, Truck } from 'lucide-react';
 import ProductCard from '@/components/ProductCard';
-import { getCategories, getProducts } from '@/lib/data';
+import { getApprovedReviews, getCategories, getProducts } from '@/lib/data';
 import { SAMPLE_REVIEWS } from '@/lib/sample-data';
 import { whatsappLink } from '@/lib/supabase';
 
 export default async function HomePage() {
-  const [{ products, demo }, categories] = await Promise.all([getProducts(), getCategories()]);
+  const [{ products, demo }, categories, realReviews] = await Promise.all([getProducts(), getCategories(), getApprovedReviews(undefined, 3)]);
   const featured = products.filter((p) => p.featured).slice(0, 4);
   return (
     <div>
@@ -84,6 +84,12 @@ export default async function HomePage() {
       </section>
 
       {/* Reviews — sample reviews only in demo mode */}
+      {!demo && realReviews.length > 0 && (
+      <section className="mx-auto max-w-6xl px-4 py-12"><h2 className="text-3xl">Kind words from customers</h2>
+        <div className="mt-5 grid gap-4 md:grid-cols-3">{realReviews.map(r=>(<figure key={r.id} className="card p-5">
+          <div className="flex gap-0.5 text-gold">{Array.from({length:r.rating}).map((_,i)=><Star key={i} size={15} fill="currentColor"/>)}</div>
+          <blockquote className="mt-3 text-sm text-walnut-soft">“{r.body}”</blockquote>
+          <figcaption className="mt-3 text-xs font-semibold text-walnut-muted">{r.customerName}{r.productName ? ` · ${r.productName}` : ''} · verified delivered order</figcaption></figure>))}</div></section>)}
       {demo && (
       <section className="mx-auto max-w-6xl px-4 py-12">
         <h2 className="text-3xl">Kind words{ <span className="ml-2 align-middle font-sans text-sm font-semibold text-gold-dark">(sample reviews — replace with real ones)</span>}</h2>

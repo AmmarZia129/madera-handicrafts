@@ -62,6 +62,7 @@ export default function AccountPage() {
         <div><label htmlFor="password">Password</label><input id="password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
         {message && <p className="rounded-lg bg-cream p-3 text-sm">{message}</p>}
         <button disabled={busy} className="btn-primary w-full">{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}</button>
+        <Link href="/account/reset" className="block w-full text-center text-sm font-semibold text-gold-dark">Forgot password?</Link>
         <button type="button" className="w-full text-center text-sm font-semibold text-gold-dark" onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}>
           {mode === 'signin' ? 'New here? Create an account' : 'Already have an account? Sign in'}
         </button>

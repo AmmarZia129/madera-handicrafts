@@ -51,3 +51,14 @@ export async function getProductBySlug(slug: string): Promise<{ product: Product
   const { products, demo } = await getProducts();
   return { product: products.find((p) => p.slug === slug) || null, demo };
 }
+
+export interface PublicReview { id:string; customerName:string; rating:number; title?:string; body:string; productName?:string; createdAt:string }
+export async function getApprovedReviews(productId?: string, limit = 6): Promise<PublicReview[]> {
+  const sb = getServerSupabase(); if (!sb) return [];
+  let q = sb.from('reviews').select('id,customer_name,rating,title,body,created_at,products(name)').eq('status','approved').order('created_at',{ascending:false}).limit(limit);
+  if (productId) q = q.eq('product_id', productId);
+  const { data, error } = await q; if (error || !data) return [];
+  return data.map((r: Record<string,unknown>) => ({ id:String(r.id), customerName:String(r.customer_name), rating:Number(r.rating),
+    title:r.title?String(r.title):undefined, body:String(r.body), createdAt:String(r.created_at),
+    productName:String((r.products as {name:string}|null)?.name||'') }));
+}

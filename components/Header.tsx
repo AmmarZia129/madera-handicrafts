@@ -2,7 +2,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, PackageSearch, ShoppingBag, User, X } from 'lucide-react';
+import { Heart, Menu, PackageSearch, ShoppingBag, User, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { captureUtm, useCart } from '@/lib/local-store';
 import MarketSelector from './MarketSelector';
@@ -34,6 +34,7 @@ export default function Header() {
         </nav>
         <div className="flex items-center gap-2">
           <span className="hidden lg:block"><MarketSelector /></span>
+          <Link href="/wishlist" aria-label="Wishlist" className="rounded-full p-2 hover:bg-sand"><Heart size={20} /></Link>
           <Link href="/account" aria-label="Account" className="rounded-full p-2 hover:bg-sand"><User size={20} /></Link>
           <Link href="/track" aria-label="Track order" className="hidden rounded-full p-2 hover:bg-sand sm:block"><PackageSearch size={20} /></Link>
           <Link href="/cart" aria-label="Cart" className="relative rounded-full p-2 hover:bg-sand">

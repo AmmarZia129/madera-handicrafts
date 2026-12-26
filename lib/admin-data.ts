@@ -102,25 +102,15 @@ export async function loadAdminOrders(): Promise<Order[]> {
   }));
 }
 
-export async function updateAdminOrder(order: Order, patch: Partial<Order>): Promise<void> {
+export async function updateAdminOrder(order: Order, patch: Partial<Order>): Promise<string> {
   const sb = getBrowserSupabase();
-  if (!sb) { demoOrders.update(order.orderNumber, patch); return; }
-  if (patch.status === 'Cancelled') {
-    const { error } = await sb.rpc('cancel_order_restore_stock', { p_order_id: order.id });
-    if (error) throw new Error(error.message);
-    if (patch.paymentStatus) await sb.from('payments').update({ status: patch.paymentStatus }).eq('order_id', order.id);
-    await logActivity('order_cancelled_stock_restored', order.orderNumber);
-    return;
-  }
-  const row: Record<string, unknown> = {};
-  if (patch.status) row.status = patch.status;
-  if (patch.paymentStatus) row.payment_status = patch.paymentStatus;
-  if (Object.keys(row).length) {
-    const { error } = await sb.from('orders').update(row).eq('id', order.id);
-    if (error) throw new Error(error.message);
-  }
-  if (patch.paymentStatus) await sb.from('payments').update({ status: patch.paymentStatus }).eq('order_id', order.id);
+  if (!sb) { demoOrders.update(order.orderNumber, patch); return 'Demo: updated locally, no email sent.'; }
+  const res = await fetch('/api/admin/order-update', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderId: order.id, status: patch.status, paymentStatus: patch.paymentStatus }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Update failed.');
   await logActivity('order_updated', `${order.orderNumber} ${JSON.stringify(patch)}`);
+  return data.email?.status === 'sent' ? 'Customer emailed.' : `Email ${data.email?.status || 'skipped'}: ${data.email?.detail || ''}`;
 }
 
 export async function loadAdminSettings(): Promise<StoreSettings> {
@@ -157,3 +147,17 @@ async function logActivity(action: string, detail: string) {
   const { data } = await sb.auth.getUser();
   await sb.from('admin_activity').insert({ admin_id: data.user?.id || null, action, detail: detail.slice(0, 300) });
 }
+
+export interface CustomRequest { id:string; name:string; phone:string; email?:string; requestType:string; description:string; engravingText?:string; dimensions?:string; budget?:number; referenceUrl?:string; status:string; createdAt:string }
+export async function loadCustomRequests(): Promise<CustomRequest[]> {
+  const sb=getBrowserSupabase(); if(!sb) return [];
+  const {data}=await sb.from('custom_requests').select('*').order('created_at',{ascending:false});
+  return (data||[]).map((r:Record<string,unknown>)=>({id:String(r.id),name:String(r.name),phone:String(r.phone),email:r.email?String(r.email):undefined,requestType:String(r.request_type),description:String(r.description),engravingText:r.engraving_text?String(r.engraving_text):undefined,dimensions:r.dimensions?String(r.dimensions):undefined,budget:r.budget?Number(r.budget):undefined,referenceUrl:r.reference_url?String(r.reference_url):undefined,status:String(r.status),createdAt:String(r.created_at)}));
+}
+export async function updateCustomRequest(id:string,status:string){const sb=getBrowserSupabase();if(!sb)return;const{error}=await sb.from('custom_requests').update({status}).eq('id',id);if(error)throw new Error(error.message);await logActivity('custom_request_updated',`${id} ${status}`);}
+export interface AdminReview{id:string;productName:string;customerName:string;rating:number;title?:string;body:string;status:string;createdAt:string}
+export async function loadAdminReviews():Promise<AdminReview[]>{const sb=getBrowserSupabase();if(!sb)return[];const{data}=await sb.from('reviews').select('*,products(name)').order('created_at',{ascending:false});return(data||[]).map((r:Record<string,unknown>)=>({id:String(r.id),productName:String((r.products as {name:string}|null)?.name||''),customerName:String(r.customer_name),rating:Number(r.rating),title:r.title?String(r.title):undefined,body:String(r.body),status:String(r.status),createdAt:String(r.created_at)}));}
+export async function updateReview(id:string,status:string){const sb=getBrowserSupabase();if(!sb)return;const{data}=await sb.auth.getUser();const{error}=await sb.from('reviews').update({status,approved_by:status==='approved'?data.user?.id||null:null,approved_at:status==='approved'?new Date().toISOString():null}).eq('id',id);if(error)throw new Error(error.message);await logActivity('review_'+status,id);}
+export interface NotifyRow{id:string;productName:string;email?:string;phone?:string;createdAt:string;notifiedAt?:string}
+export async function loadStockNotifications():Promise<NotifyRow[]>{const sb=getBrowserSupabase();if(!sb)return[];const{data}=await sb.from('stock_notifications').select('*,products(name)').order('created_at',{ascending:false});return(data||[]).map((r:Record<string,unknown>)=>({id:String(r.id),productName:String((r.products as {name:string}|null)?.name||''),email:r.email?String(r.email):undefined,phone:r.phone?String(r.phone):undefined,createdAt:String(r.created_at),notifiedAt:r.notified_at?String(r.notified_at):undefined}));}
+export async function markNotified(id:string){const sb=getBrowserSupabase();if(!sb)return;await sb.from('stock_notifications').update({notified_at:new Date().toISOString()}).eq('id',id);}

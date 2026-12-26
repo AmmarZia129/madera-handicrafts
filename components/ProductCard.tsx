@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useCart } from '@/lib/local-store';
 import { useMarket } from './MarketProvider';
 import type { Product } from '@/lib/types';
+import { WishlistButton } from './Phase2Widgets';
 
 export const AVAILABILITY_LABEL: Record<Product['availability'], string> = {
   one_of_a_kind: 'One of a kind', made_to_order: 'Made to order', in_stock: 'In stock',
@@ -21,6 +22,7 @@ export default function ProductCard({ product }: { product: Product }) {
       <Link href={`/product/${product.slug}`} className="relative block aspect-[4/3] bg-sand">
         <Image src={product.images[0] || '/logo-mark.png'} alt={product.name} fill className="object-cover" sizes="(max-width:640px) 100vw, 33vw" />
         <span className="absolute left-3 top-3 rounded-full bg-ivory/95 px-2.5 py-1 text-[11px] font-semibold text-walnut">{AVAILABILITY_LABEL[product.availability]}</span>
+        <span className="absolute bottom-3 right-3"><WishlistButton product={product} small /></span>
         {product.isSample && <span className="absolute right-3 top-3 rounded-full bg-gold px-2.5 py-1 text-[11px] font-bold text-white">SAMPLE</span>}
       </Link>
       <div className="p-4">
