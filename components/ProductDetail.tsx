@@ -75,7 +75,16 @@ export default function ProductDetail({ product }: { product: Product }) {
             <ShoppingBag size={16} /> {soldOut ? 'Sold out' : added ? 'Added to cart ✓' : 'Add to cart'}
           </button>
           <a className="btn-outline" target="_blank" rel="noreferrer"
-            href={whatsappLink(`Assalam-o-Alaikum Madera Handicrafts, I am interested in "${product.name}" (${formatPkr(product.price)}). Is it available?`)}>
+            href={whatsappLink(`Hello Madera Handicrafts,
+
+I am interested in this product:
+
+Product: ${product.name}
+Price: ${formatPkr(product.price)}
+Quantity: ${qty}
+Product link: https://madera-handicrafts.vercel.app/product/${product.slug}
+
+Please confirm availability and delivery charges.`)}>
             <MessageCircle size={16} /> Ask on WhatsApp
           </a>
           <WishlistButton product={product} />
