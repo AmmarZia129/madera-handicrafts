@@ -105,6 +105,13 @@ export async function loadAdminOrders(): Promise<Order[]> {
 export async function updateAdminOrder(order: Order, patch: Partial<Order>): Promise<void> {
   const sb = getBrowserSupabase();
   if (!sb) { demoOrders.update(order.orderNumber, patch); return; }
+  if (patch.status === 'Cancelled') {
+    const { error } = await sb.rpc('cancel_order_restore_stock', { p_order_id: order.id });
+    if (error) throw new Error(error.message);
+    if (patch.paymentStatus) await sb.from('payments').update({ status: patch.paymentStatus }).eq('order_id', order.id);
+    await logActivity('order_cancelled_stock_restored', order.orderNumber);
+    return;
+  }
   const row: Record<string, unknown> = {};
   if (patch.status) row.status = patch.status;
   if (patch.paymentStatus) row.payment_status = patch.paymentStatus;

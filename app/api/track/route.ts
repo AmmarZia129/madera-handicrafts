@@ -1,24 +1,24 @@
 import { NextResponse } from 'next/server';
 import { getServiceSupabase } from '@/lib/supabase';
-
-// POST /api/track { orderNumber, phone } — both must match. In demo mode the
-// client falls back to orders stored in this browser.
+import { rateLimit } from '@/lib/rate-limit';
+const NOT_FOUND = { error: 'No order found with that number and phone. Please check both and try again.' };
 export async function POST(req: Request) {
+  if (!(await rateLimit(req, 'track', 20, 600))) return NextResponse.json({ error: 'Too many attempts. Please wait a few minutes.' }, { status: 429 });
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request.' }, { status: 400 }); }
-  const orderNumber = String(body.orderNumber || '').trim().toUpperCase();
-  const phoneDigits = String(body.phone || '').replace(/\D/g, '');
+  const orderNumber = String(body.orderNumber || '').trim().toUpperCase().slice(0, 32);
+  const phoneDigits = String(body.phone || '').replace(/\D/g, '').slice(0, 20);
   const service = getServiceSupabase();
   if (!service) return NextResponse.json({ demo: true });
+  if (!orderNumber || phoneDigits.length < 7) return NextResponse.json(NOT_FOUND, { status: 404 });
   const { data, error } = await service.from('orders')
-    .select('order_number,status,payment_status,payment_method,total,created_at,city,order_items(product_name,qty,line_total)')
+    .select('order_number,status,payment_status,payment_method,total,created_at,city,phone,order_items(product_name,qty,line_total)')
     .eq('order_number', orderNumber).maybeSingle();
-  if (error || !data) return NextResponse.json({ error: 'No order found with that number. Please check and try again.' }, { status: 404 });
-  // Verify phone matches (compare last 10 digits to tolerate +92 / 0 prefixes).
-  const { data: phoneRow } = await service.from('orders').select('phone').eq('order_number', orderNumber).maybeSingle();
-  const stored = String(phoneRow?.phone || '').replace(/\D/g, '');
-  if (!stored || stored.slice(-10) !== phoneDigits.slice(-10)) {
-    return NextResponse.json({ error: 'Order number and phone do not match.' }, { status: 404 });
+  const stored = String(data?.phone || '').replace(/\D/g, '');
+  // Same error for wrong number or wrong phone — no enumeration oracle.
+  if (error || !data || stored.slice(-10) !== phoneDigits.slice(-10)) {
+    return NextResponse.json(NOT_FOUND, { status: 404 });
   }
-  return NextResponse.json({ order: data });
+  const { phone: _phone, ...order } = data as Record<string, unknown>;
+  return NextResponse.json({ order });
 }

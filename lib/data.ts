@@ -8,7 +8,8 @@ export async function getCategories(): Promise<Category[]> {
   const sb = getServerSupabase();
   if (sb) {
     const { data, error } = await sb.from('categories').select('id,name,slug,description').order('name');
-    if (!error && data && data.length) return data as Category[];
+    if (!error && data) return data as Category[];
+    return []; // configured: never fall back to sample categories
   }
   return SAMPLE_CATEGORIES;
 }
@@ -42,7 +43,8 @@ export async function getProducts(): Promise<{ products: Product[]; demo: boolea
     const { data, error } = await sb.from('products').select(PRODUCT_SELECT).eq('published', true).order('created_at', { ascending: false });
     if (!error && data) return { products: data.map((r) => mapProduct(r as Record<string, unknown>)), demo: false };
   }
-  return { products: SAMPLE_PRODUCTS, demo: !isSupabaseConfigured };
+  if (isSupabaseConfigured) return { products: [], demo: false }; // never samples in production
+  return { products: SAMPLE_PRODUCTS, demo: true };
 }
 
 export async function getProductBySlug(slug: string): Promise<{ product: Product | null; demo: boolean }> {

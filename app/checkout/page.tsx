@@ -66,16 +66,10 @@ function CheckoutForm() {
     if (!validPostal(country, form.postalCode)) { setError(`Please enter a valid postal code for ${countryDef(country)?.name} (${countryDef(country)?.postalHint || 'required'}).`); return; }
     setBusy(true);
     try {
-      let userId: string | undefined;
-      if (isSupabaseConfigured) {
-        const sb = getBrowserSupabaseSafe();
-        const { data } = sb ? await sb.auth.getUser() : { data: { user: null } };
-        userId = data.user?.id;
-      }
       const res = await fetch('/api/orders', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...form, paymentMethod: selected.id, couponCode: coupon || null, userId,
+          ...form, paymentMethod: selected.id, couponCode: coupon || null,
           items: cart.items.map((i) => ({ productId: i.productId, qty: i.qty })),
           utm: storedUtm(), shippingCountry: country, marketCountry: pref.country,
           displayCurrency: pref.currency, shippingService: shipping?.service, language: pref.language,

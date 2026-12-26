@@ -83,9 +83,10 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Reviews */}
+      {/* Reviews — sample reviews only in demo mode */}
+      {demo && (
       <section className="mx-auto max-w-6xl px-4 py-12">
-        <h2 className="text-3xl">Kind words{demo && <span className="ml-2 align-middle font-sans text-sm font-semibold text-gold-dark">(sample reviews — replace with real ones)</span>}</h2>
+        <h2 className="text-3xl">Kind words{ <span className="ml-2 align-middle font-sans text-sm font-semibold text-gold-dark">(sample reviews — replace with real ones)</span>}</h2>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           {SAMPLE_REVIEWS.map((r) => (
             <figure key={r.name} className="card p-5">
@@ -96,6 +97,7 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+      )}
     </div>
   );
 }

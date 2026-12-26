@@ -7,7 +7,10 @@ import { NextResponse, type NextRequest } from 'next/server';
 export async function middleware(req: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anon) return NextResponse.next();
+  if (!url || !anon) {
+    if (process.env.NODE_ENV === 'production') return new NextResponse('Admin unavailable: Supabase is not configured.', { status: 503 });
+    return NextResponse.next();
+  }
 
   const res = NextResponse.next();
   const supabase = createServerClient(url, anon, {

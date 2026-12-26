@@ -1,4 +1,8 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { createServerClient } from '@supabase/ssr';
+import { rateLimit } from '@/lib/rate-limit';
+import { bounded, isEmail } from '@/lib/validation';
 import { getProducts } from '@/lib/data';
 import { initialPaymentStatus, makeOrderNumber } from '@/lib/order-status';
 import { computeTotals, type CouponDef } from '@/lib/pricing';
@@ -15,15 +19,18 @@ import {
 // by the browser is ignored. Payment is never auto-marked Paid: submitting a
 // transaction reference only moves it to "Under review" for manual checking.
 export async function POST(req: Request) {
+  if (!(await rateLimit(req, 'orders', 10, 600))) return NextResponse.json({ error: 'Too many orders. Please wait a few minutes.' }, { status: 429 });
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Invalid request.' }, { status: 400 }); }
 
   const items = Array.isArray(body.items) ? body.items as { productId: string; qty: number }[] : [];
-  const customerName = String(body.customerName || '').trim();
-  const phone = String(body.phone || '').trim();
-  const address = String(body.address || '').trim();
-  const city = String(body.city || '').trim();
+  const customerName = bounded(body.customerName, 120);
+  const phone = bounded(body.phone, 32);
+  const address = bounded(body.address, 300);
+  const city = bounded(body.city, 80);
   const paymentMethod = String(body.paymentMethod || 'cod') as PaymentMethod;
+  if (items.length > 50) return NextResponse.json({ error: 'Too many items.' }, { status: 400 });
+  if (body.email && !isEmail(bounded(body.email,254))) return NextResponse.json({ error: 'Please enter a valid email.' }, { status: 400 });
   if (!items.length) return NextResponse.json({ error: 'Your cart is empty.' }, { status: 400 });
   if (!customerName || !validIntlPhone(phone) || !address || !city) {
     return NextResponse.json({ error: 'Please fill in your name, a valid phone number, address and city.' }, { status: 400 });
@@ -37,7 +44,7 @@ export async function POST(req: Request) {
   for (const item of items) {
     const product = products.find((p) => p.id === item.productId && p.published);
     if (!product) return NextResponse.json({ error: 'One of the items is no longer available.' }, { status: 400 });
-    let qty = Math.max(1, Math.floor(Number(item.qty) || 1));
+    let qty = Math.min(99, Math.max(1, Math.floor(Number(item.qty) || 1)));
     if (product.availability === 'one_of_a_kind') qty = 1;
     if (product.availability !== 'made_to_order' && product.stock < qty) {
       return NextResponse.json({ error: `"${product.name}" does not have enough stock.` }, { status: 400 });
@@ -45,6 +52,10 @@ export async function POST(req: Request) {
     lines.push({ productId: product.id, name: product.name, unitPrice: product.price, qty, lineTotal: product.price * qty });
   }
 
+  // aggregate duplicate product lines so stock checks are exact
+  const agg = new Map<string, Order['items'][number]>();
+  for (const l of lines) { const e = agg.get(l.productId); if (e) { e.qty += l.qty; e.lineTotal = e.unitPrice * e.qty; } else agg.set(l.productId, { ...l }); }
+  lines.length = 0; lines.push(...agg.values());
   const service = getServiceSupabase();
   // Shipping settings + coupons: from the database in production. In demo
   // mode only, bounded client settings are accepted so the demo admin's
@@ -125,38 +136,43 @@ export async function POST(req: Request) {
   };
 
   if (service) {
-    const { data: inserted, error } = await service.from('orders').insert({
-      order_number: order.orderNumber, customer_name: customerName, phone, email: order.email || null,
-      address, city, notes: order.notes || null, subtotal: order.subtotal, discount: order.discount,
-      shipping: order.shipping, total: order.total, coupon_code: order.couponCode,
-      payment_method: paymentMethod, payment_status: order.paymentStatus, status: order.status, utm,
-      user_id: body.userId ? String(body.userId) : null,
-      country: shippingCountry, currency: snapshot.paymentCurrency,
-      postal_code: String(body.postalCode || '') || null, state: String(body.state || '') || null,
-    }).select('id').single();
-    if (error || !inserted) return NextResponse.json({ error: 'Could not place the order. Please try again or order via WhatsApp.' }, { status: 500 });
-    order.id = inserted.id;
-    await service.from('order_items').insert(lines.map((l) => ({
-      order_id: inserted.id, product_id: l.productId, product_name: l.name, unit_price: l.unitPrice, qty: l.qty, line_total: l.lineTotal,
-    })));
-    // Immutable order-time currency snapshot (migration 0002; best-effort).
-    await service.from('order_currency_snapshots').insert({
-      order_id: inserted.id, market_id: snapshot.marketId, shipping_country: snapshot.shippingCountry,
-      display_currency: snapshot.displayCurrency, payment_currency: snapshot.paymentCurrency,
-      exchange_rate_micro_pkr_per_unit: snapshot.exchangeRateMicroPkrPerUnit,
-      rate_is_sample: snapshot.rateIsSample, snapshot,
-    });
-    await service.from('payments').insert({
-      order_id: inserted.id, method: paymentMethod, status: order.paymentStatus,
-      amount: order.total, transaction_reference: transactionReference,
-    });
-    // Best-effort stock decrement for stocked / one-of-a-kind pieces.
-    for (const l of lines) {
-      const product = products.find((p) => p.id === l.productId);
-      if (product && product.availability !== 'made_to_order') {
-        await service.from('products').update({ stock: Math.max(0, product.stock - l.qty) }).eq('id', l.productId);
-      }
+    // User ID from server session only — never from the request body.
+    let sessionUserId: string | null = null;
+    try {
+      const jar = cookies();
+      const authClient = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+        cookies: { getAll: () => jar.getAll(), setAll: () => {} },
+      });
+      const { data } = await authClient.auth.getUser();
+      sessionUserId = data.user?.id ?? null;
+    } catch { sessionUserId = null; }
+    const payload = {
+      order_number: order.orderNumber, user_id: sessionUserId, customer_name: customerName, phone,
+      email: order.email || null, address, city, notes: order.notes || null,
+      subtotal: order.subtotal, discount: order.discount, shipping: order.shipping, total: order.total,
+      coupon_code: order.couponCode, payment_method: paymentMethod, payment_status: order.paymentStatus,
+      utm, country: shippingCountry, currency: snapshot.paymentCurrency,
+      postal_code: bounded(body.postalCode, 20) || null, state: bounded(body.state, 80) || null,
+      transaction_reference: transactionReference,
+      items: lines.map((l) => ({ product_id: l.productId, product_name: l.name, unit_price: l.unitPrice, qty: l.qty, line_total: l.lineTotal })),
+      snapshot_row: { market_id: snapshot.marketId, shipping_country: snapshot.shippingCountry,
+        display_currency: snapshot.displayCurrency, payment_currency: snapshot.paymentCurrency,
+        exchange_rate_micro_pkr_per_unit: snapshot.exchangeRateMicroPkrPerUnit,
+        rate_is_sample: snapshot.rateIsSample, snapshot },
+    };
+    let insertedId: string | null = null;
+    for (let attempt = 0; attempt < 5 && !insertedId; attempt++) {
+      if (attempt > 0) { order.orderNumber = makeOrderNumber(); payload.order_number = order.orderNumber; }
+      const { data, error } = await service.rpc('create_order_atomic', { p: payload });
+      if (!error && data) { insertedId = String(data); break; }
+      const msg = error?.message || '';
+      if (error?.code === '23505' || msg.includes('orders_order_number')) continue; // collision: retry new number
+      if (msg.includes('INSUFFICIENT_STOCK')) return NextResponse.json({ error: 'One of the items just sold out. Please review your cart.' }, { status: 409 });
+      if (msg.includes('ITEM_UNAVAILABLE') || msg.includes('PRICE_CHANGED')) return NextResponse.json({ error: 'An item or price just changed. Please review your cart and try again.' }, { status: 409 });
+      return NextResponse.json({ error: 'Could not place the order. Please try again or order via WhatsApp.' }, { status: 500 });
     }
+    if (!insertedId) return NextResponse.json({ error: 'Could not place the order. Please try again.' }, { status: 500 });
+    order.id = insertedId;
   }
 
   return NextResponse.json({ order });
