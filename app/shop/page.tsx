@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 import type { Metadata } from 'next';
 import ShopClient from '@/components/ShopClient';
 import { getCategories, getProducts } from '@/lib/data';
