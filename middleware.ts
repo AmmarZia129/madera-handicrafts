@@ -1,4 +1,5 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { createClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 
 // Protects /admin when Supabase is configured: must be signed in AND have
@@ -26,7 +27,9 @@ export async function middleware(req: NextRequest) {
     login.searchParams.set('next', '/admin');
     return NextResponse.redirect(login);
   }
-  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+  const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const db = service ? createClient(url, service) : supabase;
+  const { data: profile } = await db.from('profiles').select('role').eq('id', user.id).maybeSingle();
   if (profile?.role !== 'admin') return NextResponse.redirect(new URL('/', req.url));
   return res;
 }
