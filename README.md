@@ -163,3 +163,4 @@ With Supabase configured:
   exchange/shipping values are **SAMPLE** (`is_sample=true`) — confirm live
   rates in Admin → Markets and untick sample before treating them as live.
   Until 0002 runs, the app falls back to the labelled seed config.
+<!-- redeploy -->
