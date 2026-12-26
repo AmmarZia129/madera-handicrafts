@@ -1,0 +1,48 @@
+import { SAMPLE_CATEGORIES, SAMPLE_PRODUCTS } from './sample-data';
+import { getServerSupabase, isSupabaseConfigured } from './supabase';
+import type { Category, Product } from './types';
+
+// Server-side catalogue reads. With Supabase configured, published products
+// come from the database; otherwise clearly-labelled sample data is used.
+export async function getCategories(): Promise<Category[]> {
+  const sb = getServerSupabase();
+  if (sb) {
+    const { data, error } = await sb.from('categories').select('id,name,slug,description').order('name');
+    if (!error && data && data.length) return data as Category[];
+  }
+  return SAMPLE_CATEGORIES;
+}
+
+function mapProduct(row: Record<string, unknown>): Product {
+  const images = (row.product_images as { url: string; sort_order: number }[] | undefined) || [];
+  const cat = row.categories as { slug: string; name: string } | null;
+  return {
+    id: String(row.id), slug: String(row.slug), name: String(row.name),
+    description: String(row.description || ''), price: Number(row.price),
+    compareAtPrice: row.compare_at_price ? Number(row.compare_at_price) : null,
+    categorySlug: cat?.slug || '', categoryName: cat?.name || '',
+    images: images.sort((a, b) => a.sort_order - b.sort_order).map((i) => i.url),
+    stock: Number(row.stock || 0),
+    availability: (row.availability as Product['availability']) || 'in_stock',
+    dimensions: String(row.dimensions || ''), woodType: String(row.wood_type || ''),
+    finish: String(row.finish || ''), productionTime: String(row.production_time || ''),
+    care: String(row.care || ''), featured: Boolean(row.featured),
+    published: Boolean(row.published), isSample: false,
+  };
+}
+
+const PRODUCT_SELECT = '*, categories(slug,name), product_images(url,sort_order)';
+
+export async function getProducts(): Promise<{ products: Product[]; demo: boolean }> {
+  const sb = getServerSupabase();
+  if (sb) {
+    const { data, error } = await sb.from('products').select(PRODUCT_SELECT).eq('published', true).order('created_at', { ascending: false });
+    if (!error && data) return { products: data.map((r) => mapProduct(r as Record<string, unknown>)), demo: false };
+  }
+  return { products: SAMPLE_PRODUCTS, demo: !isSupabaseConfigured };
+}
+
+export async function getProductBySlug(slug: string): Promise<{ product: Product | null; demo: boolean }> {
+  const { products, demo } = await getProducts();
+  return { product: products.find((p) => p.slug === slug) || null, demo };
+}
