@@ -21,7 +21,7 @@ export function getBrowserSupabase(): SupabaseClient | null {
 /** Server client with anon key (RLS applies) — safe for public reads. */
 export function getServerSupabase(): SupabaseClient | null {
   if (!isSupabaseConfigured) return null;
-  return createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+  return createSupabaseClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false }, global: { fetch: (u: RequestInfo | URL, o?: RequestInit) => fetch(u, { ...o, cache: 'no-store' }) } });
 }
 
 /**
@@ -31,5 +31,5 @@ export function getServerSupabase(): SupabaseClient | null {
 export function getServiceSupabase(): SupabaseClient | null {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!SUPABASE_URL || !key) return null;
-  return createSupabaseClient(SUPABASE_URL, key, { auth: { persistSession: false } });
+  return createSupabaseClient(SUPABASE_URL, key, { auth: { persistSession: false }, global: { fetch: (u: RequestInfo | URL, o?: RequestInit) => fetch(u, { ...o, cache: 'no-store' }) } });
 }
