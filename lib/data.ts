@@ -1,11 +1,11 @@
 import { SAMPLE_CATEGORIES, SAMPLE_PRODUCTS } from './sample-data';
-import { getServerSupabase, isSupabaseConfigured } from './supabase';
+import { getServerSupabase, getServiceSupabase, isSupabaseConfigured } from './supabase';
 import type { Category, Product } from './types';
 
 // Server-side catalogue reads. With Supabase configured, published products
 // come from the database; otherwise clearly-labelled sample data is used.
 export async function getCategories(): Promise<Category[]> {
-  const sb = getServerSupabase();
+  const sb = getServiceSupabase() || getServerSupabase();
   if (sb) {
     const { data, error } = await sb.from('categories').select('id,name,slug,description').order('name');
     if (!error && data) return data as Category[];
@@ -38,7 +38,7 @@ function mapProduct(row: Record<string, unknown>): Product {
 const PRODUCT_SELECT = '*, categories(slug,name), product_images(url,sort_order)';
 
 export async function getProducts(): Promise<{ products: Product[]; demo: boolean }> {
-  const sb = getServerSupabase();
+  const sb = getServiceSupabase() || getServerSupabase();
   if (sb) {
     const { data, error } = await sb.from('products').select(PRODUCT_SELECT).eq('published', true).order('created_at', { ascending: false });
     if (!error && data) return { products: data.map((r) => mapProduct(r as Record<string, unknown>)), demo: false };
