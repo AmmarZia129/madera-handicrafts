@@ -47,17 +47,17 @@ export default function ProductDetail({ product }: { product: Product }) {
         <p className="mt-4 leading-relaxed text-walnut-muted">{product.description}</p>
 
         <div className="card mt-5 space-y-2.5 p-5 text-sm">
-          <p className="flex gap-2"><Ruler size={16} className="mt-0.5 shrink-0 text-gold-dark" /><span><strong>Dimensions:</strong> {product.dimensions || '—'}</span></p>
-          <p className="flex gap-2"><TreePine size={16} className="mt-0.5 shrink-0 text-gold-dark" /><span><strong>Wood:</strong> {product.woodType || '—'} · <strong>Finish:</strong> {product.finish || '—'}</span></p>
+          {product.dimensions && (<p className="flex gap-2"><Ruler size={16} className="mt-0.5 shrink-0 text-gold-dark" /><span><strong>Dimensions:</strong> {product.dimensions}</span></p>)}
+          <p className="flex gap-2"><TreePine size={16} className="mt-0.5 shrink-0 text-gold-dark" /><span><strong>Wood:</strong> {product.woodType || '—'} · <strong>Finish:</strong> {product.finish ? product.finish.replace(/laquer/gi, 'lacquer') : '—'}</span></p>
           <p className="flex gap-2"><Clock size={16} className="mt-0.5 shrink-0 text-gold-dark" /><span><strong>Production time:</strong> {product.productionTime || '—'}</span></p>
           <p className="flex gap-2"><Check size={16} className="mt-0.5 shrink-0 text-gold-dark" /><span><strong>Availability:</strong>{' '}
             {product.availability === 'one_of_a_kind'
               ? soldOut ? 'This one-of-a-kind piece has sold.' : 'One of a kind — only this single piece exists. When it sells, it is gone.'
               : product.availability === 'made_to_order'
                 ? 'Made to order for you after confirmation — production time above applies before dispatch.'
-                : soldOut ? 'Currently out of stock.' : `${product.stock} in stock, ready to ship.`}
+                : soldOut ? 'Currently out of stock.' : product.stock <= 10 ? `${product.stock} in stock, ready to ship.` : 'In stock, ready to ship.'}
           </span></p>
-          <p className="flex gap-2"><HeartHandshake size={16} className="mt-0.5 shrink-0 text-gold-dark" /><span><strong>Care:</strong> {product.care}</span></p>
+          {product.care && (<p className="flex gap-2"><HeartHandshake size={16} className="mt-0.5 shrink-0 text-gold-dark" /><span><strong>Care:</strong> {product.care}</span></p>)}
         </div>
 
         <p className="mt-4 rounded-xl bg-cream/70 p-3 text-sm text-walnut-soft">
